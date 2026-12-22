@@ -1,0 +1,29 @@
+import { ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ErrorFilter, requestId, validationError } from './platform/errors.js';
+
+/** Shared by the server and the tests, so both run the same pipeline. */
+export function configureApp(app: NestExpressApplication) {
+    app.disable('x-powered-by');
+    app.use(requestId);
+    app.enableCors({ exposedHeaders: ['Idempotency-Replayed', 'X-Request-Id'] });
+    app.useGlobalPipes(
+        new ValidationPipe({ whitelist: true, transform: true, exceptionFactory: validationError }),
+    );
+    app.useGlobalFilters(new ErrorFilter());
+
+    const document = SwaggerModule.createDocument(
+        app,
+        new DocumentBuilder()
+            .setTitle('Tomato API')
+            .setDescription(
+                'Orders, dispatch and live tracking. Every error is `{"error": {"code", "message", "details", "request_id"}}`. ' +
+                    'Money is in integer minor units (paise).',
+            )
+            .setVersion('1.0')
+            .addBearerAuth()
+            .build(),
+    );
+    SwaggerModule.setup('docs', app, document, { jsonDocumentUrl: 'docs/openapi.json' });
+}
