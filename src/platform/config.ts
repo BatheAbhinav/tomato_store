@@ -43,9 +43,11 @@ export class AppConfig {
     readonly riderOfflineSeconds = num('RIDER_OFFLINE_SECONDS', 60);
     readonly riderSpeedKmh = num('RIDER_SPEED_KMH', 22);
 
-    readonly supportModel = process.env.SUPPORT_MODEL || 'claude-opus-5-5';
+    readonly supportModel = process.env.SUPPORT_MODEL || 'gemini-3.8-flash';
     readonly supportTimeoutMs = num('SUPPORT_TIMEOUT_MS', 8000);
-    readonly anthropicApiKey = process.env.ANTHROPIC_API_KEY || undefined;
+    readonly geminiApiKey = process.env.GEMINI_API_KEY || undefined;
+    /** Only for tests, which point the SDK at a local stand-in. */
+    readonly geminiBaseUrl = process.env.GEMINI_BASE_URL || undefined;
 
     constructor() {
         const role = process.env.ROLE || 'all';

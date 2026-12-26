@@ -3,3 +3,4 @@ allowBuilds:
     '@swc/core': true
     '@scarf/scarf': false
     '@parcel/watcher': false
+    protobufjs: false

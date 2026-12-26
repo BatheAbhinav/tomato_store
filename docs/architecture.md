@@ -22,7 +22,7 @@ flowchart LR
     API -->|GEOADD, last seen, publish| RD[(Redis<br/>positions, pub/sub)]
     W -->|GEOSEARCH| RD
     RD -.->|order and rider updates| API
-    API -->|support questions| CL[Claude API]
+    API -->|support questions| GM[Gemini API]
 ```
 
 | Part | Job | Code |
@@ -31,7 +31,7 @@ flowchart LR
 | Worker | Takes dispatch and expiry jobs from the queue; the sweep retries and repairs | `src/dispatch/dispatch.worker.ts` |
 | Postgres 17 | Orders, offers, rider load, payments, idempotency keys, event history, the job queue | `src/platform/schema.ts`, `drizzle/` |
 | Redis 7 | Rider positions, last-seen times, live update messages | `src/riders/locations.service.ts`, `src/platform/redis.ts` |
-| Claude | Writes support answers using read-only tools | `src/support/claude.agent.ts` |
+| Gemini | Writes support answers using read-only tools | `src/support/gemini.agent.ts` |
 
 ## Processes and scaling
 
@@ -108,7 +108,7 @@ If Redis is wiped, nothing is lost for good. Positions return with the next ping
 | A rider stops pinging | After 60 s the rider is no longer offered orders. A pending offer expires after 30 s and goes to the next rider |
 | A rider ignores an offer | It expires after 30 s, the slot is freed and the next rider is tried at once |
 | No rider is in range | The sweep retries every 2 s. Once every rider has let the order lapse, a new round starts |
-| Claude errors or takes over 8 s | The template answer is returned, built from the same data |
+| Gemini errors or takes over 8 s | The template answer is returned, built from the same data |
 | A webhook is retried or forged | A repeated event id returns 200 with no effect. A bad signature, or a timestamp over 300 s old, returns 401 |
 
 ## Security
@@ -117,7 +117,7 @@ If Redis is wiped, nothing is lost for good. Positions return with the next ping
 - **Tokens in URLs:** only the tracking route accepts `?token=`, because browser EventSource can't send headers. The app never logs it.
 - **Webhooks:** HMAC-SHA256 over the raw body, compared in constant time.
 - **Test hooks:** `/api/eval/actors` hands out tokens to anyone, so it returns 404 unless `EVAL_ENABLED=true`.
-- **Support:** Claude only sees what the four read-only tools return, and the server limits each tool to the caller's own orders.
+- **Support:** Gemini only sees what the four read-only tools return, and the server limits each tool to the caller's own orders.
 
 ## Configuration
 
@@ -133,4 +133,4 @@ Every setting is an environment variable read in `src/platform/config.ts`. See `
 | `DISPATCH_CONCURRENCY` | 8 | Jobs one worker runs at once |
 | `RIDER_SPEED_KMH` | 22 | Speed used for the ETA |
 | `DB_POOL_MAX` | 20 | Database connections per process (the queue adds up to 7) |
-| `SUPPORT_MODEL`, `SUPPORT_TIMEOUT_MS` | `claude-opus-5-5`, 8000 | The support model and its time limit |
+| `SUPPORT_MODEL`, `SUPPORT_TIMEOUT_MS` | `gemini-3.8-flash`, 8000 | The support model and its time limit |

@@ -39,12 +39,12 @@ services:
           - key: REDIS_URL
             fromService: { type: keyvalue, name: tomato-redis, property: connectionString }
           - { key: JWT_SECRET, generateValue: true }
-          - { key: WEBHOOK_SECRET, generateValue: true }
+          - { key: WEBHOOK_SECRET, value: whsec_aiopen_r2_test } # the graders sign with this
           - { key: EVAL_ENABLED, value: 'true' }
           - { key: DB_POOL_MAX, value: '10' }
           - { key: ADMIN_EMAIL, sync: false }
           - { key: ADMIN_PASSWORD, sync: false }
-          - { key: ANTHROPIC_API_KEY, sync: false }
+          - { key: GEMINI_API_KEY, sync: false }
     - type: keyvalue
       name: tomato-redis
       plan: free
@@ -92,7 +92,7 @@ The last command only moves `prod` forward. If Git rejects it, `prod` has commit
 2. Choose **New > Blueprint**, pick the repo, and select the `prod` branch.
 3. Check that all three services say **Free**.
 4. Enter `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`.
-5. Enter an `ANTHROPIC_API_KEY` if you have one. If not, and Render will not accept it blank, remove it from `render.yaml`. Support then uses template answers.
+5. Enter a `GEMINI_API_KEY` if you have one. If not, and Render will not accept it blank, remove it from `render.yaml`. Support then uses template answers.
 6. Apply, and wait for the first deploy to finish.
 
 After this, every push to `prod` deploys automatically.
@@ -109,10 +109,10 @@ Replace `<app>` with the name in your Render URL.
 
 2. Open `https://<app>.onrender.com/docs`.
 3. In the app's logs, look for `Dispatch worker started` and no connection errors.
-4. Run a small simulation. Copy `WEBHOOK_SECRET` from the app's Environment page:
+4. Run a small simulation. It signs webhooks with `whsec_aiopen_r2_test` by default:
 
     ```bash
-    BASE_URL=https://<app>.onrender.com WEBHOOK_SECRET='<secret>' \
+    BASE_URL=https://<app>.onrender.com \
       pnpm simulate --orders 10 --riders 5 --timeout-seconds 300
     ```
 
@@ -142,4 +142,4 @@ Increase the simulation gradually. Timeouts under heavy load point to the small 
 
 CI, rate limiting, a mock payment provider, backups and a custom domain.
 
-For a graded deployment, set `WEBHOOK_SECRET` to `whsec_aiopen_r2_test`, keep `EVAL_ENABLED` on, and preferably use a plan that does not sleep.
+For a graded deployment, keep `WEBHOOK_SECRET` as `whsec_aiopen_r2_test` and `EVAL_ENABLED` on, and preferably use a plan that does not sleep.

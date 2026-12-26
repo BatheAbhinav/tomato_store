@@ -2,7 +2,7 @@
 
 Backend for a food delivery service: orders, payments, rider dispatch, live tracking and support. It is built for 50,000 orders a day in one city. When food is ready, the nearest free rider gets an offer within milliseconds. No order can have two riders, and no rider can exceed their capacity.
 
-NestJS and TypeScript, Postgres (Drizzle), Redis, pg-boss, Claude.
+NestJS and TypeScript, Postgres (Drizzle), Redis, pg-boss, Gemini.
 
 ## Run it
 
@@ -118,7 +118,7 @@ What keeps it safe when everything happens at once:
 
 ### Support
 
-`POST /api/support/ask` lets Claude call four read-only tools, each limited by the server to the caller's own orders. Its answer is then checked against the database. If it names the wrong status, skips the tools, fails or takes over 8 seconds, the caller gets a template answer built from the same data. `source` says which one was used, and `facts` always comes from the database.
+`POST /api/support/ask` lets Gemini call four read-only tools, each limited by the server to the caller's own orders. Its answer is then checked against the database. If it names the wrong status, skips the tools, fails or takes over 8 seconds, the caller gets a template answer built from the same data. `source` says which one was used, and `facts` always comes from the database.
 
 Delay reasons come from fixed rules over recorded timestamps: the stage that overran its allowance the most is the reason.
 
