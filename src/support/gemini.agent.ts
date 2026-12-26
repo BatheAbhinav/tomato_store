@@ -138,8 +138,7 @@ export class GeminiAgent extends SupportAgent {
                     tools: [{ functionDeclarations: TOOLS }],
                     // Every turn is a tool call, ending with give_answer.
                     toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY } },
-                    // The default (medium) is too slow for several turns within the deadline.
-                    thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+                    thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
                     maxOutputTokens: 4000,
                     abortSignal: signal,
                 },
