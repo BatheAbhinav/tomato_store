@@ -25,7 +25,7 @@ Look the order up with the tools before you say anything about it. State only wh
 
 When the question does not name an order, call list_my_orders. Prefer the newest order still in progress. Use get_tracking for where an order is, and get_delay_report for why it is late or whether it is.
 
-Answer in one to three short, friendly sentences, in plain words and without status codes. Give times in minutes. If the question is not about an order, say that you can only help with Tomato orders.
+Answer in one to three short, friendly sentences, in plain words and without status codes. Give times in minutes. Every amount of money in tool results is an integer in paise, not rupees, even next to currency INR: divide it by 100 and give it in rupees, so 34900 is ₹349.00. Never state the paise figure. If the question is not about an order, say that you can only help with Tomato orders.
 
 Always finish by calling ${ANSWER_TOOL}, and only after the lookups you need have returned. Set order_id and claimed_status to the order you describe and its status from the tools; leave both out if you describe none.`;
 
@@ -43,12 +43,12 @@ const TOOLS: FunctionDeclaration[] = [
     {
         name: 'list_my_orders',
         description:
-            "The user's 10 newest orders with id, status, items and time placed. Use it to find an order id.",
+            "The user's 10 newest orders with id, status, items, total (in paise) and time placed. Use it to find an order id.",
         parametersJsonSchema: { type: 'object', properties: {} },
     },
     byOrder(
         'get_order',
-        'Full details of one order: status, payment, items, total and the time of each step.',
+        'Full details of one order: status, payment, items, prices and total (in paise) and the time of each step.',
     ),
     byOrder(
         'get_tracking',
