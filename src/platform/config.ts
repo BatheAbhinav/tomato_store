@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { logLevels } from './logging.js';
 
 const bool = (v: string | undefined, fallback: boolean) =>
     v === undefined || v === '' ? fallback : ['1', 'true', 'yes', 'on'].includes(v.toLowerCase());
@@ -28,6 +29,10 @@ export class AppConfig {
     readonly dbPoolMax = num('DB_POOL_MAX', 20);
     readonly redisUrl = required('REDIS_URL');
     readonly runMigrations = bool(process.env.RUN_MIGRATIONS, true);
+    /** fatal, error, warn, log, debug or verbose: the quietest level printed. */
+    readonly logLevel = process.env.LOG_LEVEL || 'log';
+    /** LOG_FORMAT=json prints one JSON object per line, for log collectors. */
+    readonly logJson = (process.env.LOG_FORMAT || 'text').toLowerCase() === 'json';
 
     readonly jwtSecret: string;
     readonly webhookSecret = required('WEBHOOK_SECRET');
@@ -43,7 +48,7 @@ export class AppConfig {
     readonly riderOfflineSeconds = num('RIDER_OFFLINE_SECONDS', 60);
     readonly riderSpeedKmh = num('RIDER_SPEED_KMH', 22);
 
-    readonly supportModel = process.env.SUPPORT_MODEL || 'gemini-3.8-flash';
+    readonly supportModel = process.env.SUPPORT_MODEL || 'gemini-3.1-flash-lite';
     readonly supportTimeoutMs = num('SUPPORT_TIMEOUT_MS', 8000);
     readonly geminiApiKey = process.env.GEMINI_API_KEY || undefined;
     /** Only for tests, which point the SDK at a local stand-in. */
@@ -54,6 +59,7 @@ export class AppConfig {
         if (role !== 'api' && role !== 'worker' && role !== 'all')
             throw new Error('ROLE must be api, worker or all');
         this.role = role;
+        logLevels(this.logLevel); // Fails fast on a misspelt level.
 
         const secret = process.env.JWT_SECRET;
         if (secret && secret.length < 16)

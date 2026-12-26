@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Actor } from '../auth/auth.decorators.js';
 import { lockOrder, releaseLiveOffer, releaseRiderSlot } from '../dispatch/offer-ledger.js';
@@ -35,6 +35,8 @@ const STAMP: Partial<Record<OrderStatus, keyof OrderRow>> = {
 
 @Injectable()
 export class OrdersService {
+    private readonly logger = new Logger('Orders');
+
     constructor(
         private readonly database: Database,
         private readonly queue: QueueService,
@@ -50,7 +52,7 @@ export class OrdersService {
         dto: CreateOrderDto,
     ): Promise<{ order: OrderRow; replayed: boolean }> {
         const requestHash = hashRequest(dto);
-        return this.database.db.transaction(async (tx) => {
+        const result = await this.database.db.transaction(async (tx) => {
             const orderId = randomUUID();
             const claimed = await tx
                 .insert(idempotencyKeys)
@@ -66,6 +68,9 @@ export class OrdersService {
                         and(eq(idempotencyKeys.customerId, actor.id), eq(idempotencyKeys.key, key)),
                     );
                 if (existing!.requestHash !== requestHash) {
+                    this.logger.warn(
+                        `Idempotency key reused with a different body: customer=${actor.id} order=${existing!.orderId}`,
+                    );
                     throw unprocessable(
                         'IDEMPOTENCY_KEY_REUSED',
                         'This Idempotency-Key was already used with a different request',
@@ -156,6 +161,15 @@ export class OrdersService {
             await tx.insert(orderEvents).values({ orderId, type: 'PLACED', actorId: actor.id });
             return { order: order!, replayed: false };
         });
+        // Logged after commit, so a rolled-back order is never reported as placed.
+        const { order, replayed } = result;
+        if (replayed) this.logger.log(`Order ${order.id} replayed for a repeated Idempotency-Key`);
+        else
+            this.logger.log(
+                `Order ${order.id} placed: customer=${order.customerId} restaurant=${order.restaurantId} ` +
+                    `items=${order.items.length} total=${order.total} promised_at=${order.promisedAt.toISOString()}`,
+            );
+        return result;
     }
 
     async updateStatus(
@@ -164,33 +178,63 @@ export class OrdersService {
         to: OrderStatus,
         reason?: string,
     ): Promise<OrderRow> {
-        const { order, changed } = await this.database.db.transaction(async (tx) => {
-            const current = await lockOrder(tx, orderId);
-            if (!current) throw notFound('Order');
-            if (checkTransition(current, to, actor) === 'noop')
-                return { order: current, changed: false };
+        const { order, changed, from, released } = await this.database.db.transaction(
+            async (tx) => {
+                const current = await lockOrder(tx, orderId);
+                if (!current) throw notFound('Order');
+                try {
+                    if (checkTransition(current, to, actor) === 'noop')
+                        return {
+                            order: current,
+                            changed: false,
+                            from: current.status,
+                            released: undefined,
+                        };
+                } catch (error) {
+                    this.logger.log(
+                        `Order ${orderId} refused ${current.status} -> ${to} by ${actor.role}:${actor.id}: ${(error as Error).message}`,
+                    );
+                    throw error;
+                }
 
-            if (to === 'CANCELLED') await releaseLiveOffer(tx, orderId, 'REVOKED');
-            if (to === 'DELIVERED') await releaseRiderSlot(tx, current.riderId!);
+                const released =
+                    to === 'CANCELLED' ? await releaseLiveOffer(tx, orderId, 'REVOKED') : undefined;
+                if (to === 'DELIVERED') await releaseRiderSlot(tx, current.riderId!);
 
-            const [updated] = await tx
-                .update(orders)
-                .set({
-                    status: to,
-                    [STAMP[to]!]: sql`clock_timestamp()`,
-                    ...(to === 'CANCELLED' && current.paymentStatus === 'PAID'
-                        ? { paymentStatus: 'REFUND_DUE' as const }
-                        : {}),
-                })
-                .where(eq(orders.id, orderId))
-                .returning();
-            await tx
-                .insert(orderEvents)
-                .values({ orderId, type: to, actorId: actor.id, data: reason ? { reason } : null });
-            if (to === 'READY') await this.queue.enqueueDispatch(tx, orderId);
-            return { order: updated!, changed: true };
-        });
-        if (changed) await this.redis.orderChanged(orderId);
+                const [updated] = await tx
+                    .update(orders)
+                    .set({
+                        status: to,
+                        [STAMP[to]!]: sql`clock_timestamp()`,
+                        ...(to === 'CANCELLED' && current.paymentStatus === 'PAID'
+                            ? { paymentStatus: 'REFUND_DUE' as const }
+                            : {}),
+                    })
+                    .where(eq(orders.id, orderId))
+                    .returning();
+                await tx.insert(orderEvents).values({
+                    orderId,
+                    type: to,
+                    actorId: actor.id,
+                    data: reason ? { reason } : null,
+                });
+                if (to === 'READY') await this.queue.enqueueDispatch(tx, orderId);
+                return { order: updated!, changed: true, from: current.status, released };
+            },
+        );
+        if (!changed) {
+            this.logger.debug(`Order ${orderId} already ${to}; nothing changed`);
+            return order;
+        }
+        this.logger.log(
+            `Order ${orderId} ${from} -> ${to} by ${actor.role}:${actor.id}` +
+                (reason ? ` reason="${reason.slice(0, 200)}"` : '') +
+                (to === 'READY' ? ', dispatch queued' : '') +
+                (to === 'DELIVERED' ? `, rider ${order.riderId} freed a slot` : '') +
+                (released ? `, offer ${released.id} to rider ${released.riderId} revoked` : '') +
+                (order.paymentStatus === 'REFUND_DUE' && to === 'CANCELLED' ? ', refund due' : ''),
+        );
+        await this.redis.orderChanged(orderId);
         return order;
     }
 

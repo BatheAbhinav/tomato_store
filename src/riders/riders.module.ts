@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Module, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Logger, Module, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { eq } from 'drizzle-orm';
 import { CurrentActor, Roles, type Actor } from '../auth/auth.decorators.js';
@@ -13,6 +13,8 @@ import { LocationsService } from './locations.service.js';
 @ApiBearerAuth()
 @Controller('api/riders')
 class RidersController {
+    private readonly logger = new Logger('Riders');
+
     constructor(
         private readonly locations: LocationsService,
         private readonly database: Database,
@@ -30,8 +32,13 @@ class RidersController {
         @Param('id', UuidPipe) id: string,
         @Body() dto: PointDto,
     ) {
-        if (actor.id !== id) throw forbidden('Riders can only report their own location');
+        if (actor.id !== id) {
+            this.logger.warn(`Rider ${actor.id} tried to report the location of rider ${id}`);
+            throw forbidden('Riders can only report their own location');
+        }
         const { at } = await this.locations.ping(id, dto);
+        // Every 5 s per rider, and positions are personal: verbose only.
+        this.logger.verbose(`Ping from rider ${id}: ${dto.lat.toFixed(5)},${dto.lng.toFixed(5)}`);
         return { ok: true, recorded_at: at };
     }
 

@@ -22,7 +22,19 @@ export class SupportService {
         private readonly config: AppConfig,
     ) {}
 
+    /** One log line per question, with the outcome. The question's text is never logged. */
     async ask(actor: Actor, question: string, orderId?: string): Promise<SupportReply> {
+        const started = Date.now();
+        const reply = await this.answer(actor, question, orderId);
+        this.logger.log(
+            `Answered ${actor.role}:${actor.id} order=${reply.facts?.order_id ?? orderId ?? '-'} source=${reply.source} ` +
+                `tools=${reply.tools_used.join(',') || '-'} status=${reply.facts?.status ?? '-'} ` +
+                `question_chars=${question.length} in ${Date.now() - started} ms`,
+        );
+        return reply;
+    }
+
+    private async answer(actor: Actor, question: string, orderId?: string): Promise<SupportReply> {
         // Throws 403 or 404 for an order the caller may not see, before any model is involved.
         if (orderId) await this.tools.facts(actor, orderId);
 

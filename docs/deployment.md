@@ -45,6 +45,8 @@ services:
           - { key: ADMIN_EMAIL, sync: false }
           - { key: ADMIN_PASSWORD, sync: false }
           - { key: GEMINI_API_KEY, sync: false }
+          - { key: SUPPORT_MODEL, value: gemini-3.1-flash-lite } # shuts down 2027-05-07; then use gemini-3.5-flash-lite
+          - { key: SUPPORT_TIMEOUT_MS, value: '20000' }
     - type: keyvalue
       name: tomato-redis
       plan: free

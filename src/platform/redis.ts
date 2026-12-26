@@ -15,8 +15,15 @@ export class RedisService implements OnApplicationShutdown {
     constructor(config: AppConfig) {
         this.client = new Redis(config.redisUrl, { maxRetriesPerRequest: 3 });
         this.subscriber = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
-        for (const connection of [this.client, this.subscriber]) {
-            connection.on('error', (error: Error) => this.logger.error(error.message));
+        const connections = { commands: this.client, 'pub/sub': this.subscriber };
+        for (const [name, connection] of Object.entries(connections)) {
+            connection.on('error', (error: Error) =>
+                this.logger.error(`${name}: ${error.message}`),
+            );
+            connection.on('ready', () => this.logger.log(`${name} connection ready`));
+            connection.on('reconnecting', (ms: number) =>
+                this.logger.warn(`${name} connection lost; reconnecting in ${ms} ms`),
+            );
         }
         this.subscriber.on('message', (channel: string, message: string) => {
             for (const listener of this.listeners.get(channel) ?? []) listener(message);

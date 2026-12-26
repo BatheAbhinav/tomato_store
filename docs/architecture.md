@@ -126,6 +126,8 @@ Every setting is an environment variable read in `src/platform/config.ts`. See `
 | Variable | Default | Controls |
 |---|---|---|
 | `ROLE` | `all` | Which work the process does |
+| `LOG_LEVEL` | `log` | Quietest log level printed: `fatal`, `error`, `warn`, `log`, `debug` or `verbose` |
+| `LOG_FORMAT` | `text` | `json` prints one JSON object per line, for log collectors |
 | `OFFER_TTL_SECONDS` | 30 | How long a rider has to accept |
 | `DISPATCH_RADIUS_M` | 5000 | Furthest a rider can be from the restaurant |
 | `RIDER_OFFLINE_SECONDS` | 60 | Silence before a rider counts as offline |
@@ -133,4 +135,4 @@ Every setting is an environment variable read in `src/platform/config.ts`. See `
 | `DISPATCH_CONCURRENCY` | 8 | Jobs one worker runs at once |
 | `RIDER_SPEED_KMH` | 22 | Speed used for the ETA |
 | `DB_POOL_MAX` | 20 | Database connections per process (the queue adds up to 7) |
-| `SUPPORT_MODEL`, `SUPPORT_TIMEOUT_MS` | `gemini-3.8-flash`, 8000 | The support model and its time limit |
+| `SUPPORT_MODEL`, `SUPPORT_TIMEOUT_MS` | `gemini-3.1-flash-lite`, 8000 | The support model and its time limit |

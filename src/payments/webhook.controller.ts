@@ -66,6 +66,8 @@ class PaymentEventDto {
 /** A guard, so an unsigned body is rejected before it is even validated. */
 @Injectable()
 class SignatureGuard implements CanActivate {
+    private readonly logger = new Logger('Payments');
+
     constructor(private readonly config: AppConfig) {}
 
     canActivate(context: ExecutionContext) {
@@ -80,6 +82,10 @@ class SignatureGuard implements CanActivate {
             )
         )
             return true;
+        // Never logs the header or body: a forged request is not worth echoing back into the logs.
+        this.logger.warn(
+            `Rejected a webhook: signature ${req.header('x-signature') ? 'invalid or too old' : 'missing'}`,
+        );
         throw new AppError(
             401,
             'INVALID_SIGNATURE',
@@ -113,12 +119,18 @@ export class WebhookController {
         description: 't=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>',
     })
     async webhook(@Body() event: PaymentEventDto) {
-        if (event.type !== PAYMENT_SUCCEEDED) return { received: true, outcome: 'IGNORED' };
+        if (event.type !== PAYMENT_SUCCEEDED) {
+            this.logger.log(`Webhook ${event.id} ignored: type ${event.type}`);
+            return { received: true, outcome: 'IGNORED' };
+        }
         const { order_id: orderId, amount } = event.data;
 
         const outcome = await this.database.db.transaction(async (tx) => {
             const order = await lockOrder(tx, orderId);
-            if (!order) throw notFound('Order');
+            if (!order) {
+                this.logger.warn(`Webhook ${event.id} names unknown order ${orderId}`);
+                throw notFound('Order');
+            }
 
             const [seen] = await tx
                 .select()
@@ -162,6 +174,9 @@ export class WebhookController {
             return result;
         });
 
+        const line = `Webhook ${event.id} for order ${orderId}: ${outcome}, amount=${amount}`;
+        if (outcome === 'REFUND_DUE') this.logger.warn(`${line} (the order was already cancelled)`);
+        else this.logger.log(line);
         if (outcome === 'PAID') await this.redis.orderChanged(orderId);
         return { received: true, outcome };
     }

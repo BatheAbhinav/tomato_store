@@ -47,12 +47,16 @@ export class QueueService implements OnModuleInit, BeforeApplicationShutdown {
         };
         await this.boss.createQueue(DISPATCH_QUEUE, { ...options, notify: true });
         await this.boss.createQueue(OFFER_EXPIRY_QUEUE, options);
+        this.logger.log(
+            `Job queue ready: ${this.config.runsWorker ? 'this process runs jobs' : 'this process only adds jobs'}`,
+        );
     }
 
     async enqueueDispatch(tx: Tx, orderId: string) {
         await this.boss.send(DISPATCH_QUEUE, { orderId } satisfies DispatchJob, {
             db: fromDrizzle(tx, sql),
         });
+        this.logger.verbose(`Queued dispatch for order ${orderId}, pending commit`);
     }
 
     async enqueueOfferExpiry(tx: Tx, offerId: string, expiresAt: Date) {
@@ -60,6 +64,9 @@ export class QueueService implements OnModuleInit, BeforeApplicationShutdown {
             db: fromDrizzle(tx, sql),
             startAfter: expiresAt,
         });
+        this.logger.verbose(
+            `Queued expiry of offer ${offerId} for ${expiresAt.toISOString()}, pending commit`,
+        );
     }
 
     async work<T extends object>(queue: string, handler: (data: T) => Promise<void>) {
@@ -71,12 +78,23 @@ export class QueueService implements OnModuleInit, BeforeApplicationShutdown {
                 notifyPollingIntervalSeconds: 2,
             },
             async (jobs) => {
-                for (const job of jobs) await handler(job.data);
+                for (const job of jobs) {
+                    try {
+                        await handler(job.data);
+                    } catch (error) {
+                        // pg-boss retries it; the sweep is the last resort after that.
+                        this.logger.error(
+                            `Job ${job.id} on ${queue} failed and will be retried: ${(error as Error).stack}`,
+                        );
+                        throw error;
+                    }
+                }
             },
         );
     }
 
     async beforeApplicationShutdown() {
         await this.boss.stop({ graceful: true, timeout: 5000 });
+        this.logger.log('Job queue stopped');
     }
 }

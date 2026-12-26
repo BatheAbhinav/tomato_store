@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Body, Controller, HttpCode, Module, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Logger, Module, Post } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsDefined, IsInt, IsOptional, Max, Min, ValidateNested } from 'class-validator';
@@ -53,6 +53,8 @@ const MENU = [
 @ApiTags('eval')
 @Controller('api/eval')
 class EvalController {
+    private readonly logger = new Logger('Eval');
+
     constructor(
         private readonly database: Database,
         private readonly tokens: TokenService,
@@ -107,6 +109,10 @@ class EvalController {
             }
             if (c.length) await tx.insert(customers).values(c.map(({ id }) => ({ id, ...home })));
         });
+        this.logger.log(
+            `Created test accounts: riders=${r.length} (capacity ${dto.rider_capacity}) restaurants=${s.length} ` +
+                `customers=${c.length} near=${dto.near.lat.toFixed(3)},${dto.near.lng.toFixed(3)}`,
+        );
         return {
             riders: r.map((rider) => ({ ...rider, capacity: dto.rider_capacity })),
             restaurants: s,
