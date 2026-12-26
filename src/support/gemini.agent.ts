@@ -1,6 +1,7 @@
 import {
     FunctionCallingConfigMode,
     GoogleGenAI,
+    ThinkingLevel,
     type Content,
     type FunctionCall,
     type FunctionDeclaration,
@@ -128,6 +129,7 @@ export class GeminiAgent extends SupportAgent {
         const used: string[] = [];
 
         for (let turn = 0; turn < MAX_TURNS; turn++) {
+            const startedAt = Date.now();
             const response = await this.client.models.generateContent({
                 model: this.config.supportModel,
                 contents,
@@ -136,6 +138,8 @@ export class GeminiAgent extends SupportAgent {
                     tools: [{ functionDeclarations: TOOLS }],
                     // Every turn is a tool call, ending with give_answer.
                     toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY } },
+                    // The default (medium) is too slow for several turns within the deadline.
+                    thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
                     maxOutputTokens: 4000,
                     abortSignal: signal,
                 },
@@ -143,6 +147,9 @@ export class GeminiAgent extends SupportAgent {
 
             const candidate = response.candidates?.[0];
             const calls = response.functionCalls ?? [];
+            this.logger.log(
+                `Turn ${turn + 1} took ${Date.now() - startedAt} ms: ${calls.map((c) => c.name).join(', ') || 'no tool call'}`,
+            );
             if (!candidate?.content || calls.length === 0)
                 throw new Error(
                     `Gemini stopped with ${candidate?.finishReason ?? 'no candidate'} and no tool call`,
