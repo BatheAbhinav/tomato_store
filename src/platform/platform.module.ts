@@ -6,6 +6,7 @@ import { Database } from './db.js';
 import { AppError } from './errors.js';
 import { QueueService } from './queue.js';
 import { RedisService } from './redis.js';
+import { RateLimit } from './rate-limit.js';
 
 @ApiTags('health')
 @Controller('health')
@@ -16,6 +17,7 @@ class HealthController {
     ) {}
 
     @Public()
+    @RateLimit('none')
     @Get()
     @ApiOperation({ summary: 'Checks Postgres and Redis' })
     async health() {

@@ -48,6 +48,15 @@ export class AppConfig {
     readonly riderOfflineSeconds = num('RIDER_OFFLINE_SECONDS', 60);
     readonly riderSpeedKmh = num('RIDER_SPEED_KMH', 22);
 
+    /** Requests a minute, per caller and per route. See src/platform/rate-limit.ts. */
+    readonly rateLimitEnabled = bool(process.env.RATE_LIMIT_ENABLED, true);
+    readonly rateLimitPerMinute = num('RATE_LIMIT_PER_MINUTE', 3000);
+    readonly rateLimitLoginPerMinute = num('RATE_LIMIT_LOGIN_PER_MINUTE', 10);
+    readonly rateLimitRegisterPerMinute = num('RATE_LIMIT_REGISTER_PER_MINUTE', 20);
+    readonly rateLimitSupportPerMinute = num('RATE_LIMIT_SUPPORT_PER_MINUTE', 30);
+    /** Proxies in front of the app, so req.ip is the client's address and not the proxy's. 0 trusts none. */
+    readonly trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
+
     readonly supportModel = process.env.SUPPORT_MODEL || 'gemini-3.1-flash-lite';
     readonly supportTimeoutMs = num('SUPPORT_TIMEOUT_MS', 8000);
     readonly geminiApiKey = process.env.GEMINI_API_KEY || undefined;
@@ -60,6 +69,8 @@ export class AppConfig {
             throw new Error('ROLE must be api, worker or all');
         this.role = role;
         logLevels(this.logLevel); // Fails fast on a misspelt level.
+        if (!Number.isInteger(this.trustProxyHops) || this.trustProxyHops < 0)
+            throw new Error('TRUST_PROXY_HOPS must be a whole number, 0 or more');
 
         const secret = process.env.JWT_SECRET;
         if (secret && secret.length < 16)

@@ -42,6 +42,7 @@ services:
           - { key: WEBHOOK_SECRET, value: whsec_aiopen_r2_test } # the graders sign with this
           - { key: EVAL_ENABLED, value: 'true' }
           - { key: DB_POOL_MAX, value: '10' }
+          - { key: TRUST_PROXY_HOPS, value: '1' } # so rate limits count each visitor, not Render's proxy
           - { key: ADMIN_EMAIL, sync: false }
           - { key: ADMIN_PASSWORD, sync: false }
           - { key: GEMINI_API_KEY, sync: false }
@@ -142,6 +143,6 @@ Increase the simulation gradually. Timeouts under heavy load point to the small 
 
 ## Not covered
 
-CI, rate limiting, a mock payment provider, backups and a custom domain.
+CI, a mock payment provider, backups and a custom domain.
 
 For a graded deployment, keep `WEBHOOK_SECRET` as `whsec_aiopen_r2_test` and `EVAL_ENABLED` on, and preferably use a plan that does not sleep.

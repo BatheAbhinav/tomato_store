@@ -9,10 +9,12 @@ import { RestaurantsModule } from './restaurants/restaurants.module.js';
 import { RidersModule } from './riders/riders.module.js';
 import { SupportModule } from './support/support.module.js';
 import { TrackingModule } from './tracking/tracking.module.js';
+import { RateLimitModule } from './platform/rate-limit.js';
 
 @Module({
     imports: [
         PlatformModule,
+        RateLimitModule,
         AuthModule,
         RestaurantsModule,
         OrdersModule,

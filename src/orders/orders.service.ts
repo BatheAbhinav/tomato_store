@@ -283,7 +283,8 @@ export class OrdersService {
 
     async present(o: OrderRow): Promise<OrderResponse> {
         const active = o.riderId && (o.status === 'READY' || o.status === 'PICKED_UP');
-        const rider = active ? await this.locations.last(o.riderId!) : null;
+        // Without Redis the order still loads, and the ETA uses the pickup allowance.
+        const rider = active ? await this.locations.last(o.riderId!).catch(() => null) : null;
         return {
             id: o.id,
             status: o.status,

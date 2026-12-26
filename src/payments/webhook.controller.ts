@@ -34,6 +34,7 @@ import { AppError, notFound, unprocessable } from '../platform/errors.js';
 import { RedisService } from '../platform/redis.js';
 import { orderEvents, orders, paymentEvents } from '../platform/schema.js';
 import { verifySignature } from './signature.js';
+import { RateLimit } from '../platform/rate-limit.js';
 
 const PAYMENT_SUCCEEDED = 'payment.succeeded';
 
@@ -105,6 +106,8 @@ export class WebhookController {
     ) {}
 
     @Post('webhook')
+    // Signed by the provider, which retries in bursts; a limit here would only drop payments.
+    @RateLimit('none')
     @Public()
     @UseGuards(SignatureGuard)
     @HttpCode(200)

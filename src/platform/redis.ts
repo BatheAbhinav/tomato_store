@@ -13,8 +13,10 @@ export class RedisService implements OnApplicationShutdown {
     private readonly listeners = new Map<string, Set<Listener>>();
 
     constructor(config: AppConfig) {
-        this.client = new Redis(config.redisUrl, { maxRetriesPerRequest: 3 });
-        this.subscriber = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
+        // Short waits, so a request fails over within a few seconds during an outage, not half a minute.
+        const retryStrategy = (attempt: number) => Math.min(attempt * 100, 500);
+        this.client = new Redis(config.redisUrl, { maxRetriesPerRequest: 3, retryStrategy });
+        this.subscriber = new Redis(config.redisUrl, { maxRetriesPerRequest: null, retryStrategy });
         const connections = { commands: this.client, 'pub/sub': this.subscriber };
         for (const [name, connection] of Object.entries(connections)) {
             connection.on('error', (error: Error) =>

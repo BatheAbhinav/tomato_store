@@ -6,6 +6,7 @@ import { LoginDto, RegisterDto } from './auth.dto.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { TokenService } from './token.service.js';
+import { RateLimit, RateLimitGuard } from '../platform/rate-limit.js';
 
 @ApiTags('auth')
 @Public()
@@ -14,12 +15,14 @@ class AuthController {
     constructor(private readonly auth: AuthService) {}
 
     @Post('register')
+    @RateLimit('register')
     @ApiOperation({ summary: 'Create a customer, restaurant or rider account' })
     register(@Body() dto: RegisterDto) {
         return this.auth.register(dto);
     }
 
     @Post('login')
+    @RateLimit('login')
     @HttpCode(200)
     @ApiOperation({ summary: 'Exchange email and password for a JWT' })
     login(@Body() dto: LoginDto) {
@@ -30,7 +33,13 @@ class AuthController {
 @Global()
 @Module({
     controllers: [AuthController],
-    providers: [AuthService, TokenService, { provide: APP_GUARD, useClass: AuthGuard }],
+    providers: [
+        AuthService,
+        TokenService,
+        { provide: APP_GUARD, useClass: AuthGuard },
+        // Listed after AuthGuard so it runs second and can count signed-in callers by account.
+        { provide: APP_GUARD, useClass: RateLimitGuard },
+    ],
     exports: [TokenService],
 })
 export class AuthModule {}

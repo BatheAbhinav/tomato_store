@@ -25,6 +25,7 @@ import { GeminiAgent } from './gemini.agent.js';
 import { DelayService } from './delay.service.js';
 import { SupportService } from './support.service.js';
 import { SupportTools } from './support.tools.js';
+import { RateLimit } from '../platform/rate-limit.js';
 
 class AskDto {
     @ApiProperty({ example: 'Where is my order?', maxLength: 1000 })
@@ -59,6 +60,7 @@ class SupportController {
     constructor(private readonly support: SupportService) {}
 
     @Post('ask')
+    @RateLimit('support')
     @HttpCode(200)
     @ApiOperation({
         summary: 'Ask about an order in plain language',

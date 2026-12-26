@@ -117,6 +117,7 @@ If Redis is wiped, nothing is lost for good. Positions return with the next ping
 - **Tokens in URLs:** only the tracking route accepts `?token=`, because browser EventSource can't send headers. The app never logs it.
 - **Webhooks:** HMAC-SHA256 over the raw body, compared in constant time.
 - **Test hooks:** `/api/eval/actors` hands out tokens to anyone, so it returns 404 unless `EVAL_ENABLED=true`.
+- **Rate limits:** every route allows 3,000 requests a minute per caller, far above normal use. Login allows 10 a minute per IP and email, register 20 per IP, and support 30 per caller. Health checks, the payment webhook and the test hook are never limited. Counts live in Redis, so all instances share them, and a 429 uses the usual error shape with `Retry-After`.
 - **Support:** Gemini only sees what the four read-only tools return, and the server limits each tool to the caller's own orders.
 
 ## Configuration
@@ -127,6 +128,10 @@ Every setting is an environment variable read in `src/platform/config.ts`. See `
 |---|---|---|
 | `ROLE` | `all` | Which work the process does |
 | `LOG_LEVEL` | `log` | Quietest log level printed: `fatal`, `error`, `warn`, `log`, `debug` or `verbose` |
+| `RATE_LIMIT_ENABLED` | `true` | Turns every rate limit on or off |
+| `RATE_LIMIT_PER_MINUTE` | 3000 | Requests a minute per caller and route |
+| `RATE_LIMIT_LOGIN_PER_MINUTE`, `RATE_LIMIT_REGISTER_PER_MINUTE`, `RATE_LIMIT_SUPPORT_PER_MINUTE` | 10, 20, 30 | The stricter limits |
+| `TRUST_PROXY_HOPS` | 0 | Proxies in front of the app; set it behind a load balancer so limits count real client IPs |
 | `LOG_FORMAT` | `text` | `json` prints one JSON object per line, for log collectors |
 | `OFFER_TTL_SECONDS` | 30 | How long a rider has to accept |
 | `DISPATCH_RADIUS_M` | 5000 | Furthest a rider can be from the restaurant |

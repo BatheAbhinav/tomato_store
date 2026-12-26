@@ -10,6 +10,7 @@ import { AppConfig } from '../platform/config.js';
 import { Database } from '../platform/db.js';
 import { AppError } from '../platform/errors.js';
 import { customers, menuItems, restaurants, riders, users, type Role } from '../platform/schema.js';
+import { RateLimit } from '../platform/rate-limit.js';
 
 class CreateActorsDto {
     @ApiPropertyOptional({ example: 3, maximum: 500 })
@@ -62,6 +63,7 @@ class EvalController {
     ) {}
 
     @Post('actors')
+    @RateLimit('none')
     @Public()
     @HttpCode(200)
     @ApiOperation({

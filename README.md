@@ -136,7 +136,7 @@ Delay reasons come from fixed rules over recorded timestamps: the stage that ove
 
 - Refunds are flagged as `REFUND_DUE`, not sent.
 - If a rider goes silent after accepting, the order is reported as `RIDER_OFFLINE` but not reassigned automatically.
-- There is no rate limiting; put it at the proxy.
+- Rate limits are per caller and per route, counted in Redis. If Redis is down they are paused rather than blocking everyone.
 
 ## Tests
 
