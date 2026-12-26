@@ -12,7 +12,7 @@ services:
             EVAL_ENABLED: ${EVAL_ENABLED:-true}
             ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@tomato.local}
             ADMIN_PASSWORD: ${ADMIN_PASSWORD:-local-admin-password}
-            ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+            GEMINI_API_KEY: ${GEMINI_API_KEY:-}
         depends_on:
             postgres: { condition: service_healthy }
             redis: { condition: service_healthy }

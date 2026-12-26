@@ -11,7 +11,7 @@ import { runMigrations } from '../src/platform/migrate.js';
 
 const PG = process.env.TEST_PG_URL ?? 'postgres://tomato:tomato@localhost:55432';
 const REDIS = process.env.TEST_REDIS_URL ?? 'redis://localhost:56379';
-export const SECRET = 'whsec_aiopen_r2_test';
+export const SECRET = process.env.WEBHOOK_SECRET;
 export const HERE = { lat: 12.9716, lng: 77.5946 };
 /** A point this many metres north of HERE. */
 export const north = (metres: number) => ({ lat: HERE.lat + metres / 111_195, lng: HERE.lng });
@@ -52,7 +52,7 @@ export async function startHarness(options: {
         ROLE: 'all',
         SWEEP_INTERVAL_MS: '500',
         DB_POOL_MAX: '10',
-        ANTHROPIC_API_KEY: '',
+        GEMINI_API_KEY: '',
         ...options.env,
     });
     await runMigrations(process.env.DATABASE_URL!);
@@ -93,8 +93,8 @@ export async function startHarness(options: {
                 body === undefined
                     ? undefined
                     : typeof body === 'string'
-                      ? body
-                      : JSON.stringify(body),
+                        ? body
+                        : JSON.stringify(body),
         });
         const text = await res.text();
         return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };

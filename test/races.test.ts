@@ -144,10 +144,15 @@ it('accept racing expiry never leaves an order with two riders', async () => {
         );
         return rows.length === 12 && rows;
     }, '12 offers');
+    // Expiry is judged by the database clock, which can run ahead of or behind this machine's.
+    const [{ db_ms }] = await h.sql('SELECT extract(epoch FROM clock_timestamp()) * 1000 AS db_ms');
+    const skew = Number(db_ms) - Date.now();
     // Spread the accepts across the moment of expiry.
     const replies = await Promise.all(
         pending.map(async (o, i) => {
-            await sleep(Math.max(0, new Date(o.expires_at).getTime() - Date.now() + (i - 6) * 10));
+            await sleep(
+                Math.max(0, new Date(o.expires_at).getTime() - skew - Date.now() + (i - 6) * 10),
+            );
             return {
                 offer: o,
                 reply: await h.accept(

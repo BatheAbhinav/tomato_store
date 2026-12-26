@@ -20,7 +20,7 @@ This guide follows an order through the code, from the first request to delivery
 | `src/riders/` | Location pings and who is online |
 | `src/dispatch/` | Offers, the background worker, and accepting |
 | `src/tracking/` | The live stream customers watch |
-| `src/support/` | Claude, the fallback answers, and delay reasons |
+| `src/support/` | Gemini, the fallback answers, and delay reasons |
 | `src/eval/` | Test accounts, only when `EVAL_ENABLED=true` |
 
 Small modules keep their controller inside the `*.module.ts` file. Larger logic lives in `*.service.ts`.
@@ -169,13 +169,13 @@ The ETA comes from `etaSeconds` in `src/orders/timing.ts`. It adds up what is le
 
 `SupportService.ask` works in three stages:
 
-1. **Ask Claude.** `ClaudeAgent` sends the question with four read-only tools and runs whichever ones Claude calls. The signed-in user is passed in by the server, not by Claude, so a cleverly worded question cannot reach someone else's order.
+1. **Ask Gemini.** `GeminiAgent` sends the question with four read-only tools and runs whichever ones Gemini calls. Gemini must call a tool on every turn, and gives its reply by calling `give_answer`. The signed-in user is passed in by the server, not by Gemini, so a cleverly worded question cannot reach someone else's order.
 2. **Check the answer.** `findProblem` compares it with the order's real status. It rejects answers that claim another status, contradict it in their wording, describe a different order, or were given without calling a tool.
-3. **Fall back if needed.** If a check fails, or Claude is missing, slow or returns an error, `templateAnswer` builds a reply from the same data.
+3. **Fall back if needed.** If a check fails, or Gemini is missing, slow or returns an error, `templateAnswer` builds a reply from the same data.
 
 The wording check in `answer.ts` matches common phrases such as "has been delivered". It is a second line of defence and will not catch every possible phrasing. The `facts` field in the response always comes from the database.
 
-Delay reasons do not use Claude. `classifyDelay` in `delay.ts` compares how long each stage took with how long it was allowed, and blames the one that overran most. The allowances are in `timing.ts`. They also add up to the delivery time promised to the customer.
+Delay reasons do not use Gemini. `classifyDelay` in `delay.ts` compares how long each stage took with how long it was allowed, and blames the one that overran most. The allowances are in `timing.ts`. They also add up to the delivery time promised to the customer.
 
 ## Common changes
 
@@ -185,7 +185,7 @@ Delay reasons do not use Claude. `classifyDelay` in `delay.ts` compares how long
 | Who can cancel, or a new status | `TRANSITIONS` in `order-state.ts`. A new status also needs a migration, and entries in `timing.ts` and `answer.ts` |
 | How riders are ranked | `DispatchService.dispatch` |
 | What counts as late | `ALLOWANCE_SECONDS` in `timing.ts` |
-| What Claude can look up | `TOOLS` and `run` in `claude.agent.ts`, plus a method in `support.tools.ts` |
+| What Gemini can look up | `TOOLS` and `run` in `gemini.agent.ts`, plus a method in `support.tools.ts` |
 | The database | `schema.ts`, then `pnpm db:generate --name <change>`; read the SQL before committing it |
 
 Any new code that assigns a rider or ends an offer should use the helpers in `offer-ledger.ts` and lock the order first.
@@ -202,4 +202,4 @@ Tests are in `test/` and use real Postgres and Redis. `test/harness.ts` starts t
 | `races.test.ts` | Parallel dispatch and accepts across two app instances |
 | `recovery.test.ts` | Dispatch still working when every queued job is lost |
 | `tracking.test.ts` | The live stream and who can open it |
-| `support.test.ts` | The Claude tool loop, against a stand-in for the API |
+| `support.test.ts` | The Gemini tool loop, against a stand-in for the API |

@@ -28,7 +28,7 @@ const ORDERS = opt.orders!,
     RIDERS = opt.riders!,
     PING_MS = opt['ping-seconds']! * 1000;
 const BASE = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-const SECRET = process.env.WEBHOOK_SECRET ?? 'whsec_aiopen_r2_test';
+const SECRET = process.env.WEBHOOK_SECRET;
 // A fresh area each run: riders from a previous run count as online for 60 s and would be offered orders.
 const CENTRE = { lat: 8 + Math.random() * 20, lng: 74 + Math.random() * 8 };
 
@@ -103,7 +103,7 @@ class SimRider {
     };
     private readonly jobs: Offer[] = [];
     private readonly ignored = new Set<string>();
-    constructor(private readonly actor: Actor & { capacity: number }) {}
+    constructor(private readonly actor: Actor & { capacity: number }) { }
 
     async pings() {
         await sleep(Math.random() * Math.min(PING_MS, 1000));
