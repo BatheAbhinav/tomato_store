@@ -30,16 +30,18 @@ export class DispatchWorker implements OnApplicationBootstrap, BeforeApplication
 
     async onApplicationBootstrap() {
         if (!this.config.runsWorker) return;
-        await this.queue.work<DispatchJob>(
-            DISPATCH_QUEUE,
-            async ({ orderId }) => void (await this.dispatch.dispatch(orderId)),
-        );
-        await this.queue.work<OfferExpiryJob>(
-            OFFER_EXPIRY_QUEUE,
-            async ({ offerId }) => void (await this.dispatch.expire(offerId)),
-        );
+        await this.queue.work<DispatchJob>(DISPATCH_QUEUE, async ({ orderId }) => {
+            const result = await this.dispatch.dispatch(orderId);
+            this.logger.debug(`Dispatch job for order ${orderId}: ${result}`);
+        });
+        await this.queue.work<OfferExpiryJob>(OFFER_EXPIRY_QUEUE, async ({ offerId }) => {
+            await this.dispatch.expire(offerId);
+        });
         this.scheduleSweep();
-        this.logger.log('Dispatch worker started');
+        this.logger.log(
+            `Dispatch worker started: concurrency=${this.config.dispatchConcurrency} sweep_every=${this.config.sweepIntervalMs} ms ` +
+                `offer_ttl=${this.config.offerTtlSeconds} s radius=${this.config.dispatchRadiusM} m`,
+        );
     }
 
     private scheduleSweep() {
@@ -53,8 +55,10 @@ export class DispatchWorker implements OnApplicationBootstrap, BeforeApplication
     }
 
     async beforeApplicationShutdown() {
+        if (!this.config.runsWorker) return;
         this.stopped = true;
         clearTimeout(this.timer);
         await this.sweeping;
+        this.logger.log('Dispatch worker stopped');
     }
 }

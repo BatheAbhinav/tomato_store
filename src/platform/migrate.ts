@@ -23,5 +23,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error('Missing required environment variable DATABASE_URL');
     await runMigrations(url);
-    console.log('Migrations applied');
+    console.log('Database migrations are up to date');
 }

@@ -25,15 +25,18 @@ export class TrackingService {
     /** Checks access before the stream opens, so a refusal is a normal JSON error. */
     async open(actor: Actor, orderId: string): Promise<Observable<MessageEvent>> {
         await this.orders.findVisible(actor, orderId);
-        return this.stream(orderId);
+        return this.stream(orderId, `${actor.role}:${actor.id}`);
     }
 
     /**
      * snapshot, then `status` on every change, `location` on every ping, a `heartbeat` every 15 s, and `end`.
      * Subscribing before the first read means no change can fall between the two.
      */
-    private stream(orderId: string): Observable<MessageEvent> {
+    private stream(orderId: string, viewer: string): Observable<MessageEvent> {
         return new Observable<MessageEvent>((subscriber) => {
+            const openedAt = Date.now();
+            let sent = 0;
+            this.logger.log(`Stream opened: order=${orderId} viewer=${viewer}`);
             let order: OrderRow | undefined;
             let location: RiderLocation | null = null;
             let riderId: string | null = null;
@@ -62,8 +65,14 @@ export class TrackingService {
                 });
             };
 
-            const emit = (type: string) =>
+            const emit = (type: string) => {
+                sent++;
+                if (type !== 'location')
+                    this.logger.debug(
+                        `Stream event ${type}: order=${orderId} status=${order!.status}`,
+                    );
                 subscriber.next({ type, data: this.view(order!, location) });
+            };
 
             const refresh = async (first: boolean) => {
                 const next = await this.orders.find(orderId);
@@ -121,6 +130,9 @@ export class TrackingService {
             return () => {
                 clearInterval(heartbeat);
                 leaveAll();
+                this.logger.log(
+                    `Stream closed: order=${orderId} viewer=${viewer} after ${Math.round((Date.now() - openedAt) / 1000)} s, ${sent} events`,
+                );
             };
         });
     }

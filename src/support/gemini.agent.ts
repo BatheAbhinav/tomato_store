@@ -88,7 +88,10 @@ export class GeminiAgent extends SupportAgent {
         private readonly tools: SupportTools,
     ) {
         super();
-        if (config.geminiApiKey)
+        if (config.geminiApiKey) {
+            this.logger.log(
+                `Gemini support is on: model=${config.supportModel} timeout=${config.supportTimeoutMs} ms`,
+            );
             this.client = new GoogleGenAI({
                 apiKey: config.geminiApiKey,
                 // One retry at most: the caller's deadline is short and has a fallback.
@@ -97,7 +100,7 @@ export class GeminiAgent extends SupportAgent {
                     ...(config.geminiBaseUrl ? { baseUrl: config.geminiBaseUrl } : {}),
                 },
             });
-        else
+        } else
             this.logger.warn(
                 'GEMINI_API_KEY is not set: support answers use the deterministic template',
             );
@@ -186,6 +189,10 @@ export class GeminiAgent extends SupportAgent {
     private async run(actor: Actor, call: FunctionCall, used: string[]): Promise<Part> {
         const name = call.name ?? '';
         used.push(name);
+        this.logger.debug(
+            `Tool ${name} for ${actor.role}:${actor.id}` +
+                (typeof call.args?.order_id === 'string' ? ` order=${call.args.order_id}` : ''),
+        );
         const result = (response: Record<string, unknown>): Part => ({
             functionResponse: { ...(call.id ? { id: call.id } : {}), name, response },
         });
@@ -204,7 +211,12 @@ export class GeminiAgent extends SupportAgent {
             return error(`Unknown tool ${name}`);
         } catch (err) {
             // "Not found" and "not yours" are useful to the model. Anything else is our fault, so let the fallback handle it.
-            if (err instanceof AppError) return error(err.message);
+            if (err instanceof AppError) {
+                this.logger.log(
+                    `Tool ${name} refused for ${actor.role}:${actor.id}: ${err.message}`,
+                );
+                return error(err.message);
+            }
             throw err;
         }
     }

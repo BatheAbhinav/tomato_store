@@ -15,7 +15,10 @@ export class Database implements OnApplicationShutdown {
 
     constructor(config: AppConfig) {
         this.pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.dbPoolMax });
-        this.pool.on('error', (error) => new Logger('Database').error(error.message));
+        const logger = new Logger('Database');
+        // An idle client failing, such as after a database restart; the pool replaces it.
+        this.pool.on('error', (error) => logger.error(`Idle connection failed: ${error.message}`));
+        logger.log(`Connection pool ready: max=${config.dbPoolMax}`);
         this.db = drizzle(this.pool, { schema });
     }
 

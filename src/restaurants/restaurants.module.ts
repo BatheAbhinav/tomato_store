@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Logger, Module, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsInt, IsNotEmpty, IsString, Max, MaxLength, Min } from 'class-validator';
 import { and, eq } from 'drizzle-orm';
@@ -26,6 +26,8 @@ class CreateMenuItemDto {
 @ApiBearerAuth()
 @Controller('api/restaurants')
 class RestaurantsController {
+    private readonly logger = new Logger('Restaurants');
+
     constructor(private readonly database: Database) {}
 
     @Get(':id/menu')
@@ -57,6 +59,7 @@ class RestaurantsController {
             .insert(menuItems)
             .values({ restaurantId: id, name: dto.name, price: dto.price })
             .returning({ id: menuItems.id, name: menuItems.name, price: menuItems.price });
+        this.logger.log(`Restaurant ${id} added menu item ${item!.id}: price=${item!.price}`);
         return item;
     }
 }

@@ -13,6 +13,8 @@ const DUMMY_HASH = bcrypt.hashSync('no-such-user', 10);
 
 @Injectable()
 export class AuthService implements OnModuleInit {
+    private readonly logger = new Logger('Auth');
+
     constructor(
         private readonly database: Database,
         private readonly tokens: TokenService,
@@ -31,7 +33,7 @@ export class AuthService implements OnModuleInit {
                 passwordHash: await bcrypt.hash(adminPassword, 10),
             })
             .onConflictDoNothing();
-        new Logger('Auth').log('Admin account is ready');
+        this.logger.log('Admin account is ready');
     }
 
     async register(dto: RegisterDto) {
@@ -47,7 +49,10 @@ export class AuthService implements OnModuleInit {
                 .values({ role: dto.role, name: dto.name, email: dto.email, passwordHash })
                 .onConflictDoNothing()
                 .returning({ id: users.id });
-            if (!user) throw conflict('EMAIL_TAKEN', 'An account with this email already exists');
+            if (!user) {
+                this.logger.log(`Registration refused: email already in use (role=${dto.role})`);
+                throw conflict('EMAIL_TAKEN', 'An account with this email already exists');
+            }
             if (dto.role === 'restaurant')
                 await tx.insert(restaurants).values({ id: user.id, ...dto.location! });
             if (dto.role === 'customer')
@@ -55,6 +60,8 @@ export class AuthService implements OnModuleInit {
             if (dto.role === 'rider') await tx.insert(riders).values({ id: user.id });
             return user.id;
         });
+        // Ids only: emails and names stay out of the logs.
+        this.logger.log(`Registered ${dto.role}:${id}`);
         return { id, role: dto.role, token: await this.tokens.sign({ id, role: dto.role }) };
     }
 
@@ -64,8 +71,15 @@ export class AuthService implements OnModuleInit {
             .from(users)
             .where(eq(users.email, dto.email));
         const valid = await bcrypt.compare(dto.password, user?.passwordHash ?? DUMMY_HASH);
-        if (!user || !valid)
+        if (!user || !valid) {
+            this.logger.warn(
+                user
+                    ? `Login failed: wrong password for ${user.role}:${user.id}`
+                    : 'Login failed: no such account',
+            );
             throw new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect');
+        }
+        this.logger.log(`Logged in ${user.role}:${user.id}`);
         return {
             id: user.id,
             role: user.role,

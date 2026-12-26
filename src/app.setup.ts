@@ -2,11 +2,13 @@ import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ErrorFilter, requestId, validationError } from './platform/errors.js';
+import { requestLog } from './platform/logging.js';
 
 /** Shared by the server and the tests, so both run the same pipeline. */
 export function configureApp(app: NestExpressApplication) {
     app.disable('x-powered-by');
     app.use(requestId);
+    app.use(requestLog);
     app.enableCors({ exposedHeaders: ['Idempotency-Replayed', 'X-Request-Id'] });
     app.useGlobalPipes(
         new ValidationPipe({ whitelist: true, transform: true, exceptionFactory: validationError }),

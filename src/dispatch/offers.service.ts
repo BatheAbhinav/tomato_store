@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { Database } from '../platform/db.js';
 import { conflict, notFound } from '../platform/errors.js';
@@ -8,6 +8,8 @@ import { lockOrder } from './offer-ledger.js';
 
 @Injectable()
 export class OffersService {
+    private readonly logger = new Logger('Offers');
+
     constructor(
         private readonly database: Database,
         private readonly redis: RedisService,
@@ -44,7 +46,10 @@ export class OffersService {
             .select({ orderId: offers.orderId })
             .from(offers)
             .where(and(eq(offers.id, offerId), eq(offers.riderId, riderId)));
-        if (!found) throw notFound('Offer');
+        if (!found) {
+            this.logger.log(`Rider ${riderId} tried to accept unknown offer ${offerId}`);
+            throw notFound('Offer');
+        }
 
         const changed = await db.transaction(async (tx) => {
             const order = await lockOrder(tx, found.orderId);
@@ -62,6 +67,11 @@ export class OffersService {
                 order!.status !== 'READY' ||
                 order!.riderId
             ) {
+                this.logger.log(
+                    `Rider ${riderId} was too late for offer ${offerId}: offer ${offer!.status}` +
+                        (offer!.open ? '' : ', past expiry') +
+                        `, order ${order!.status}${order!.riderId ? ` with rider ${order!.riderId}` : ''}`,
+                );
                 throw conflict('OFFER_NOT_AVAILABLE', 'This offer has expired or been withdrawn');
             }
             await tx
@@ -80,7 +90,14 @@ export class OffersService {
             });
             return true;
         });
-        if (changed) await this.redis.orderChanged(found.orderId);
+        if (changed) {
+            this.logger.log(
+                `Order ${found.orderId} assigned to rider ${riderId} (offer ${offerId})`,
+            );
+            await this.redis.orderChanged(found.orderId);
+        } else {
+            this.logger.debug(`Rider ${riderId} accepted offer ${offerId} again; already theirs`);
+        }
         return {
             offer_id: offerId,
             order_id: found.orderId,
