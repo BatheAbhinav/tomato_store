@@ -97,7 +97,7 @@ All but `heartbeat` carry `{order_id, status, payment_status, rider: {id, locati
 
 ## How it works
 
-For a walk through the code, see [docs/how-it-works.md](docs/how-it-works.md).
+For the parts, data, guarantees and failure handling, see [docs/architecture.md](docs/architecture.md). For a walk through the code, see [docs/how-it-works.md](docs/how-it-works.md).
 
 One deployable with a module per folder in `src/`. Postgres is the source of truth. Redis holds rider positions and carries live updates; if it is wiped, pings rebuild it within about 5 seconds.
 
